@@ -1,0 +1,775 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=yes">
+    <title>Brüssel Guide - Interaktive Karte</title>
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            -webkit-tap-highlight-color: transparent;
+        }
+        
+        html, body {
+            width: 100%;
+            height: 100%;
+            overflow: hidden;
+            position: fixed;
+        }
+        
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            background: #1a1a1a;
+            color: #fff;
+            touch-action: manipulation;
+        }
+        
+        #map {
+            width: 100%;
+            height: 100%;
+            position: absolute;
+            top: 0;
+            left: 0;
+        }
+        
+        .leaflet-container {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+        }
+        
+        .header {
+            position: absolute;
+            top: 10px;
+            left: 50%;
+            transform: translateX(-50%);
+            z-index: 1000;
+            background: rgba(0, 0, 0, 0.9);
+            padding: 12px 20px;
+            border-radius: 12px;
+            backdrop-filter: blur(10px);
+            box-shadow: 0 4px 20px rgba(0, 0, 0, 0.5);
+            max-width: 90%;
+            text-align: center;
+        }
+        
+        .header h1 {
+            font-size: 18px;
+            font-weight: 700;
+            margin-bottom: 3px;
+        }
+        
+        .header p {
+            font-size: 12px;
+            opacity: 0.7;
+        }
+        
+        .legend {
+            position: absolute;
+            bottom: 20px;
+            right: 10px;
+            z-index: 1000;
+            background: rgba(0, 0, 0, 0.9);
+            padding: 12px;
+            border-radius: 12px;
+            backdrop-filter: blur(10px);
+            box-shadow: 0 4px 20px rgba(0, 0, 0, 0.5);
+            font-size: 11px;
+            max-height: 70vh;
+            overflow-y: auto;
+            max-width: 45%;
+        }
+        
+        .legend h3 {
+            margin-bottom: 8px;
+            font-size: 13px;
+            font-weight: 600;
+            position: sticky;
+            top: 0;
+            background: rgba(0, 0, 0, 0.9);
+            padding-bottom: 5px;
+        }
+        
+        .legend-item {
+            display: flex;
+            align-items: center;
+            margin-bottom: 6px;
+        }
+        
+        .legend-color {
+            width: 16px;
+            height: 16px;
+            border-radius: 50%;
+            margin-right: 8px;
+            border: 2px solid rgba(255, 255, 255, 0.3);
+            flex-shrink: 0;
+        }
+        
+        .legend-item span {
+            line-height: 1.2;
+        }
+        
+        @media (max-width: 480px) {
+            .header h1 {
+                font-size: 16px;
+            }
+            .header p {
+                font-size: 11px;
+            }
+            .legend {
+                font-size: 10px;
+                padding: 10px;
+                max-width: 40%;
+                bottom: 15px;
+                right: 8px;
+            }
+            .legend h3 {
+                font-size: 12px;
+            }
+            .legend-color {
+                width: 14px;
+                height: 14px;
+            }
+        }
+        
+        .leaflet-popup-content-wrapper {
+            background: #2a2a2a;
+            color: #fff;
+            border-radius: 8px;
+        }
+        
+        .leaflet-popup-content {
+            margin: 15px;
+            font-size: 13px;
+        }
+        
+        @media (max-width: 480px) {
+            .leaflet-popup-content {
+                margin: 12px;
+                font-size: 12px;
+            }
+        }
+        
+        .leaflet-popup-content h3 {
+            margin: 0 0 8px 0;
+            font-size: 15px;
+            color: #ffd700;
+            line-height: 1.3;
+        }
+        
+        @media (max-width: 480px) {
+            .leaflet-popup-content h3 {
+                font-size: 14px;
+            }
+        }
+        
+        .leaflet-popup-content p {
+            margin: 5px 0;
+            line-height: 1.5;
+        }
+        
+        .leaflet-popup-content a {
+            color: #4a9eff;
+            text-decoration: none;
+            word-break: break-word;
+        }
+        
+        .leaflet-popup-content a:hover {
+            text-decoration: underline;
+        }
+        
+        .leaflet-popup-tip {
+            background: #2a2a2a;
+        }
+        
+        .emoji {
+            font-size: 18px;
+            margin-right: 5px;
+        }
+        
+        /* Größere Touch-Targets für Mobile */
+        .leaflet-control-zoom a {
+            width: 36px;
+            height: 36px;
+            line-height: 36px;
+            font-size: 20px;
+        }
+        
+        @media (max-width: 480px) {
+            .leaflet-control-zoom a {
+                width: 32px;
+                height: 32px;
+                line-height: 32px;
+            }
+        }
+        
+        /* Custom Marker Styling */
+        .custom-marker div {
+            transition: transform 0.2s ease;
+        }
+        
+        .custom-marker:active div {
+            transform: scale(1.2);
+        }
+    </style>
+</head>
+<body>
+    <div class="header">
+        <h1>🇧🇪 Brüssel Guide</h1>
+        <p>Interaktive Karte · Klick auf Marker für Details</p>
+    </div>
+    
+    <div class="legend">
+        <h3>Kategorien</h3>
+        <div class="legend-item">
+            <div class="legend-color" style="background: #e74c3c;"></div>
+            <span>🍽️ Restaurants</span>
+        </div>
+        <div class="legend-item">
+            <div class="legend-color" style="background: #f39c12;"></div>
+            <span>🍟 Pommes</span>
+        </div>
+        <div class="legend-item">
+            <div class="legend-color" style="background: #9b59b6;"></div>
+            <span>🍺 Bars</span>
+        </div>
+        <div class="legend-item">
+            <div class="legend-color" style="background: #8b4513;"></div>
+            <span>🍫 Schokolade</span>
+        </div>
+        <div class="legend-item">
+            <div class="legend-color" style="background: #3498db;"></div>
+            <span>🏛️ Museen</span>
+        </div>
+        <div class="legend-item">
+            <div class="legend-color" style="background: #2ecc71;"></div>
+            <span>🏰 Sehenswürdigkeiten</span>
+        </div>
+        <div class="legend-item">
+            <div class="legend-color" style="background: #1abc9c;"></div>
+            <span>🎨 Architektur</span>
+        </div>
+        <div class="legend-item">
+            <div class="legend-color" style="background: #ff6b9d;"></div>
+            <span>🧇 Waffeln</span>
+        </div>
+        <div class="legend-item">
+            <div class="legend-color" style="background: #e67e22;"></div>
+            <span>📚 Comic Art</span>
+        </div>
+        <div class="legend-item">
+            <div class="legend-color" style="background: #95a5a6;"></div>
+            <span>🏠 Art Nouveau</span>
+        </div>
+    </div>
+    
+    <div id="map"></div>
+    
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+    <script>
+        // Karte initialisieren (zentriert auf Grote Markt)
+        const map = L.map('map').setView([50.8467, 4.3525], 14);
+        
+        // Dark theme tile layer
+        L.tileLayer('https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png', {
+            attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors &copy; <a href="https://carto.com/attributions">CARTO</a>',
+            subdomains: 'abcd',
+            maxZoom: 20
+        }).addTo(map);
+        
+        // Marker-Icons mit Farben - größer für Touch
+        function createColorIcon(color) {
+            return L.divIcon({
+                className: 'custom-marker',
+                html: `<div style="background-color: ${color}; width: 28px; height: 28px; border-radius: 50%; border: 3px solid rgba(255,255,255,0.9); box-shadow: 0 3px 10px rgba(0,0,0,0.6);"></div>`,
+                iconSize: [28, 28],
+                iconAnchor: [14, 14],
+                popupAnchor: [0, -14]
+            });
+        }
+        
+        const icons = {
+            restaurant: createColorIcon('#e74c3c'),
+            pommes: createColorIcon('#f39c12'),
+            bar: createColorIcon('#9b59b6'),
+            schokolade: createColorIcon('#8b4513'),
+            museum: createColorIcon('#3498db'),
+            sehenswuerdigkeit: createColorIcon('#2ecc71'),
+            architektur: createColorIcon('#1abc9c'),
+            waffel: createColorIcon('#ff6b9d'),
+            comic: createColorIcon('#e67e22'),
+            artnouveau: createColorIcon('#95a5a6')
+        };
+        
+        // Locations
+        const locations = [
+            // Restaurants
+            {
+                name: "'t Spinnekopke",
+                category: 'restaurant',
+                coords: [50.8497, 4.3455],
+                emoji: '⭐',
+                description: 'TOP-EMPFEHLUNG für authentische belgische Küche',
+                address: 'Place du Jardin aux Fleurs 1',
+                url: 'https://www.spinnekopke.be/'
+            },
+            {
+                name: 'Fin de Siècle',
+                category: 'restaurant',
+                coords: [50.8485, 4.3442],
+                emoji: '🍽️',
+                description: 'Traditionelle belgische Gerichte in rustikalem Ambiente',
+                address: 'Rue des Chartreux 9',
+                url: 'https://www.findesiecle.be/'
+            },
+            {
+                name: 'Chez Léon',
+                category: 'restaurant',
+                coords: [50.8482, 4.3541],
+                emoji: '🦪',
+                description: 'Seit 1893 - Muscheln & Pommes',
+                address: 'Rue des Bouchers 18',
+                url: 'https://www.chezleon.be/'
+            },
+            
+            // Pommes
+            {
+                name: 'Maison Antoine',
+                category: 'pommes',
+                coords: [50.8398, 4.3747],
+                emoji: '⭐',
+                description: 'Legendäre Frituur seit 1948 - DIE Adresse für Fritten',
+                address: 'Place Jourdan 1',
+                url: 'https://www.maisonantoine.be/'
+            },
+            {
+                name: 'Fritkot Chouke',
+                category: 'pommes',
+                coords: [50.8502, 4.3512],
+                emoji: '🍟',
+                description: 'Authentisches Fritkot im Zentrum',
+                address: 'Oude Graanmarkt 16',
+                url: null
+            },
+            {
+                name: 'Fritland',
+                category: 'pommes',
+                coords: [50.8455, 4.3520],
+                emoji: '🍟',
+                description: 'Nahe Grote Markt, bis spät geöffnet',
+                address: 'Rue Henri Maus 49',
+                url: 'https://www.fritland.be/'
+            },
+            
+            // Bars
+            {
+                name: 'Archiduc',
+                category: 'bar',
+                coords: [50.8495, 4.3462],
+                emoji: '🎵',
+                description: 'Ikonische Art-Déco Jazz-Bar seit 1937',
+                address: 'Rue Antoine Dansaert 6',
+                url: 'https://www.archiduc.net/'
+            },
+            {
+                name: 'Roskam',
+                category: 'bar',
+                coords: [50.8478, 4.3468],
+                emoji: '🍺',
+                description: 'Gemütliche Brüsseler Kneipe',
+                address: 'Rue des Foulons 9-11',
+                url: null
+            },
+            {
+                name: 'Delirium Café',
+                category: 'bar',
+                coords: [50.8483, 4.3548],
+                emoji: '🍺',
+                description: '2000+ Biere, Guinness-Weltrekord',
+                address: 'Impasse de la Fidélité 4A',
+                url: 'https://www.deliriumcafe.be/'
+            },
+            {
+                name: 'Poechenellekelder',
+                category: 'bar',
+                coords: [50.8450, 4.3502],
+                emoji: '🍺',
+                description: 'Direkt bei Manneken Pis, urige Atmosphäre',
+                address: 'Rue du Chêne 5',
+                url: 'https://www.poechenellekelder.be/'
+            },
+            
+            // Schokolade
+            {
+                name: 'Pierre Marcolini',
+                category: 'schokolade',
+                coords: [50.8405, 4.3568],
+                emoji: '⭐',
+                description: 'Haute Chocolaterie - einer der besten Chocolatiers der Welt',
+                address: 'Place du Grand Sablon 39',
+                url: 'https://eu.marcolini.com/'
+            },
+            {
+                name: 'Wittamer',
+                category: 'schokolade',
+                coords: [50.8407, 4.3571],
+                emoji: '🥐',
+                description: 'Legendäre Patisserie am Grote Zavel',
+                address: 'Place du Grand Sablon 6-12-13',
+                url: 'https://www.wittamer.com/'
+            },
+            {
+                name: 'Godiva',
+                category: 'schokolade',
+                coords: [50.8467, 4.3525],
+                emoji: '🍫',
+                description: 'Belgische Schokoladen-Ikone direkt am Grote Markt',
+                address: 'Grand-Place 22',
+                url: 'https://www.godiva.com/'
+            },
+            {
+                name: 'Corné Port-Royal',
+                category: 'schokolade',
+                coords: [50.8475, 4.3545],
+                emoji: '🍫',
+                description: 'Traditionelle Chocolaterie in den Galeries Saint-Hubert',
+                address: 'Galerie de la Reine 6',
+                url: 'https://www.corne-port-royal.com/'
+            },
+            
+            // Waffeln
+            {
+                name: 'Aksum Coffee House',
+                category: 'waffel',
+                coords: [50.8498, 4.3535],
+                emoji: '⭐',
+                description: 'Äthiopischer Kaffee & exzellente Waffeln - Geheimtipp!',
+                address: 'Rue Fossé aux Loups 45',
+                url: 'https://www.aksumcoffee.com/'
+            },
+            {
+                name: 'Maison Dandoy',
+                category: 'waffel',
+                coords: [50.8473, 4.3518],
+                emoji: '🧇',
+                description: 'Traditionell seit 1829 - DIE Waffel-Ikone Brüssels',
+                address: 'Rue au Beurre 31',
+                url: 'https://www.maisondandoy.com/'
+            },
+            {
+                name: 'Mokafé',
+                category: 'waffel',
+                coords: [50.8405, 4.3572],
+                emoji: '🧇',
+                description: 'Lokaler Favorit am Sablon',
+                address: 'Place du Grand Sablon 9',
+                url: null
+            },
+            {
+                name: 'Waffle Factory',
+                category: 'waffel',
+                coords: [50.8463, 4.3518],
+                emoji: '🧇',
+                description: 'Authentisch, frisch gemacht - gutes Preis-Leistungs-Verhältnis',
+                address: 'Rue du Lombard 35',
+                url: null
+            },
+            
+            // Museen
+            {
+                name: 'KBIN - Naturkundemuseum',
+                category: 'museum',
+                coords: [50.8362, 4.3750],
+                emoji: '🦖',
+                description: 'Beeindruckende Dinosaurier-Sammlung',
+                address: 'Rue Vautier 29',
+                url: 'https://www.naturalsciences.be/'
+            },
+            {
+                name: 'Magritte Museum',
+                category: 'museum',
+                coords: [50.8425, 4.3595],
+                emoji: '🎨',
+                description: 'Weltgrößte Sammlung von René Magritte',
+                address: 'Place Royale 1',
+                url: 'https://www.musee-magritte-museum.be/'
+            },
+            {
+                name: 'Comic-Museum',
+                category: 'museum',
+                coords: [50.8512, 4.3575],
+                emoji: '📚',
+                description: 'Geschichte der belgischen Comic-Kunst',
+                address: 'Rue des Sables 20',
+                url: 'https://www.comicscenter.net/'
+            },
+            {
+                name: 'Bozar',
+                category: 'museum',
+                coords: [50.8438, 4.3585],
+                emoji: '🎭',
+                description: 'Palast der Schönen Künste - Ausstellungen & Konzerte',
+                address: 'Rue Ravenstein 23',
+                url: 'https://www.bozar.be/'
+            },
+            
+            // Sehenswürdigkeiten
+            {
+                name: 'Grote Markt / Grand-Place',
+                category: 'sehenswuerdigkeit',
+                coords: [50.8467, 4.3525],
+                emoji: '🏆',
+                description: 'UNESCO-Weltkulturerbe - einer der schönsten Plätze Europas',
+                address: 'Grand-Place',
+                url: null
+            },
+            {
+                name: 'Manneken Pis',
+                category: 'sehenswuerdigkeit',
+                coords: [50.8450, 4.3500],
+                emoji: '🧒',
+                description: 'Das berühmteste pinkelnde Männeken der Welt',
+                address: 'Ecke Rue de l\'Étuve / Rue du Chêne',
+                url: null
+            },
+            {
+                name: 'Jeanneke Pis',
+                category: 'sehenswuerdigkeit',
+                coords: [50.8483, 4.3548],
+                emoji: '👧',
+                description: 'Pinkelndes Mädchen - von Rue des Bouchers erreichbar',
+                address: 'Impasse de la Fidélité',
+                url: null
+            },
+            {
+                name: 'Zinneke Pis',
+                category: 'sehenswuerdigkeit',
+                coords: [50.8503, 4.3448],
+                emoji: '🐕',
+                description: 'Pinkelnder Hund - auf dem Weg zu \'t Spinnekopke',
+                address: 'Ecke Rue des Chartreux / Rue du Vieux Marché aux Grains',
+                url: null
+            },
+            {
+                name: 'Palais de Justice',
+                category: 'sehenswuerdigkeit',
+                coords: [50.8365, 4.3513],
+                emoji: '⚖️',
+                description: 'Monumentaler Justizpalast mit Panoramablick',
+                address: 'Place Poelaert 1',
+                url: null
+            },
+            {
+                name: 'Koninklijk Paleis',
+                category: 'sehenswuerdigkeit',
+                coords: [50.8418, 4.3625],
+                emoji: '🏰',
+                description: 'Königspalast (im Sommer oft geöffnet)',
+                address: 'Place des Palais',
+                url: 'https://www.monarchie.be/'
+            },
+            {
+                name: 'Grote Zavel / Grand Sablon',
+                category: 'sehenswuerdigkeit',
+                coords: [50.8408, 4.3570],
+                emoji: '🛍️',
+                description: 'Antiquitätenmarkt am Wochenende, edle Schokoladiers',
+                address: 'Place du Grand Sablon',
+                url: null
+            },
+            {
+                name: 'Sainte-Catherine',
+                category: 'sehenswuerdigkeit',
+                coords: [50.8508, 4.3475],
+                emoji: '⛪',
+                description: 'Trendiges Viertel mit Restaurants',
+                address: 'Place Sainte-Catherine',
+                url: null
+            },
+            {
+                name: 'Marollen Flohmarkt',
+                category: 'sehenswuerdigkeit',
+                coords: [50.8373, 4.3492],
+                emoji: '🛒',
+                description: 'Place du Jeu de Balle - täglich morgens, Sonntag am besten',
+                address: 'Place du Jeu de Balle',
+                url: null
+            },
+            {
+                name: 'Sint-Niklaaskerk',
+                category: 'sehenswuerdigkeit',
+                coords: [50.8478, 4.3520],
+                emoji: '⛪',
+                description: 'Gotische Kirche nahe Grote Markt',
+                address: 'Rue au Beurre 1',
+                url: null
+            },
+            {
+                name: 'Koninklijk Park',
+                category: 'sehenswuerdigkeit',
+                coords: [50.8430, 4.3645],
+                emoji: '🌳',
+                description: 'Großer Park zwischen Palast und Parlament',
+                address: 'Parc de Bruxelles',
+                url: null
+            },
+            
+            // Architektur
+            {
+                name: 'Galeries Saint-Hubert',
+                category: 'architektur',
+                coords: [50.8475, 4.3545],
+                emoji: '🏛️',
+                description: 'Prächtige Einkaufspassage aus 1847',
+                address: 'Galerie du Roi 5',
+                url: 'https://www.grsh.be/'
+            },
+            {
+                name: 'Kunstberg / Mont des Arts',
+                category: 'architektur',
+                coords: [50.8438, 4.3575],
+                emoji: '🌳',
+                description: 'Garten-Komplex mit Blick auf Stadt, Museums-Cluster',
+                address: 'Mont des Arts',
+                url: null
+            },
+            {
+                name: 'Beurs / Bourse',
+                category: 'architektur',
+                coords: [50.8485, 4.3495],
+                emoji: '🏦',
+                description: 'Historisches Börsengebäude',
+                address: 'Place de la Bourse',
+                url: null
+            },
+            {
+                name: 'Horta Museum',
+                category: 'architektur',
+                coords: [50.8276, 4.3564],
+                emoji: '🏠',
+                description: 'Art Nouveau - Victor Hortas Wohnhaus',
+                address: 'Rue Américaine 25',
+                url: 'https://www.hortamuseum.be/'
+            },
+            
+            // Comic Art Tour - Wandmalereien
+            {
+                name: 'Tintin Mural',
+                category: 'comic',
+                coords: [50.8459, 4.3502],
+                emoji: '📚',
+                description: 'Tim & Struppi Wandbild - Rue de l\'Étuve',
+                address: 'Rue de l\'Étuve 49',
+                url: 'https://www.visitbrussels.be/bitc/BE_en/comic-book-route'
+            },
+            {
+                name: 'Lucky Luke Mural',
+                category: 'comic',
+                coords: [50.8492, 4.3497],
+                emoji: '📚',
+                description: 'Lucky Luke Wandmalerei',
+                address: 'Rue de la Buanderie 31',
+                url: 'https://www.visitbrussels.be/bitc/BE_en/comic-book-route'
+            },
+            {
+                name: 'Asterix Mural',
+                category: 'comic',
+                coords: [50.8487, 4.3515],
+                emoji: '📚',
+                description: 'Asterix & Obelix Wandbild',
+                address: 'Rue de la Fourche 9',
+                url: 'https://www.visitbrussels.be/bitc/BE_en/comic-book-route'
+            },
+            {
+                name: 'Les Schtroumpfs (Schlümpfe)',
+                category: 'comic',
+                coords: [50.8502, 4.3527],
+                emoji: '📚',
+                description: 'Die Schlümpfe Wandmalerei',
+                address: 'Rue du Marché aux Herbes 116',
+                url: 'https://www.visitbrussels.be/bitc/BE_en/comic-book-route'
+            },
+            {
+                name: 'Broussaille Mural',
+                category: 'comic',
+                coords: [50.8477, 4.3555],
+                emoji: '📚',
+                description: 'Broussaille Comic-Wandbild',
+                address: 'Rue du Marché aux Poulets 35',
+                url: 'https://www.visitbrussels.be/bitc/BE_en/comic-book-route'
+            },
+            {
+                name: 'Spirou Mural',
+                category: 'comic',
+                coords: [50.8453, 4.3488],
+                emoji: '📚',
+                description: 'Spirou & Fantasio Wandmalerei',
+                address: 'Rue du Midi 77',
+                url: 'https://www.visitbrussels.be/bitc/BE_en/comic-book-route'
+            },
+            
+            // Art Nouveau Tour
+            {
+                name: 'Hôtel Tassel',
+                category: 'artnouveau',
+                coords: [50.8268, 4.3611],
+                emoji: '🏠',
+                description: 'Erstes Jugendstil-Haus der Welt (Victor Horta, 1893)',
+                address: 'Rue Paul-Émile Janson 6',
+                url: null
+            },
+            {
+                name: 'Hôtel Solvay',
+                category: 'artnouveau',
+                coords: [50.8323, 4.3609],
+                emoji: '🏠',
+                description: 'Art Nouveau Meisterwerk von Victor Horta',
+                address: 'Avenue Louise 224',
+                url: null
+            },
+            {
+                name: 'Hôtel van Eetvelde',
+                category: 'artnouveau',
+                coords: [50.8467, 4.3795],
+                emoji: '🏠',
+                description: 'Victor Horta Art Nouveau Residenz (1895)',
+                address: 'Avenue Palmerston 4',
+                url: null
+            },
+            {
+                name: 'Maison Cauchie',
+                category: 'artnouveau',
+                coords: [50.8413, 4.3880],
+                emoji: '🏠',
+                description: 'Art Nouveau mit Sgraffito-Fassade (Paul Cauchie)',
+                address: 'Rue des Francs 5',
+                url: null
+            },
+            {
+                name: 'Old England Building',
+                category: 'artnouveau',
+                coords: [50.8423, 4.3590],
+                emoji: '🏠',
+                description: 'Art Nouveau Glasfassade (heute MIM Museum)',
+                address: 'Rue Montagne de la Cour 2',
+                url: null
+            }
+        ];
+        
+        // Marker auf Karte setzen
+        locations.forEach(loc => {
+            const popupContent = `
+                <h3>${loc.emoji} ${loc.name}</h3>
+                <p><strong>${loc.description}</strong></p>
+                <p>📍 ${loc.address}</p>
+                ${loc.url ? `<p><a href="${loc.url}" target="_blank">🌐 Website</a> · <a href="https://maps.google.com/?q=${loc.address} Brussels" target="_blank">🗺️ Google Maps</a></p>` : `<p><a href="https://maps.google.com/?q=${loc.address} Brussels" target="_blank">🗺️ Google Maps</a></p>`}
+            `;
+            
+            L.marker(loc.coords, { icon: icons[loc.category] })
+                .addTo(map)
+                .bindPopup(popupContent);
+        });
+    </script>
+</body>
+</html>
